@@ -2,10 +2,12 @@ import base64
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from models import Listing
 from name import title_has_model, title_has_print, title_is_clothes, title_matches_style, tokens_of
@@ -19,6 +21,7 @@ SCOPE = "https://api.ebay.com/oauth/api_scope"
 
 _token = ""
 _token_until = 0.0
+_token_lock = threading.Lock()
 
 def env(name: str) -> str:
     found = os.environ.get(name, "").strip()
@@ -40,6 +43,14 @@ def access_token() -> str:
     now = time.time()
     if _token and now < _token_until:
         return _token
+    with _token_lock:
+        now = time.time()
+        if _token and now < _token_until:
+            return _token
+        return fetch_token(now)
+
+def fetch_token(now: float) -> str:
+    global _token, _token_until
     client_id = env("EBAY_CLIENT_ID")
     client_secret = env("EBAY_CLIENT_SECRET")
     if not client_id or not client_secret:
@@ -397,14 +408,25 @@ def summaries_from_image(image: str) -> list[dict]:
 def titles_from_image(image: str) -> list[str]:
     return [item["title"] for item in summaries_from_image(image)]
 
+def load_matches(summaries: list[dict], load) -> list[list[Listing]]:
+    # Четири огласи одеднаш. Еден повик по оглас инаку се нижи до дваесет пати.
+    if len(summaries) <= 1:
+        return [load(summary) for summary in summaries]
+    workers = min(4, len(summaries))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(load, summaries))
+
 def listings_for_name(name: str) -> list[Listing]:
     query = urllib.parse.urlencode({"q": name, "limit": "20"})
     data = ebay_json(f"{SEARCH_URL}?{query}")
+    matched = [
+        summary
+        for summary in data.get("itemSummaries") or []
+        if title_has_model(name, str(summary.get("title", "")))
+    ]
     listings = []
-    for summary in data.get("itemSummaries") or []:
-        if not title_has_model(name, str(summary.get("title", ""))):
-            continue
-        listings.extend(listings_from_summary(summary, name))
+    for found in load_matches(matched, lambda summary: listings_from_summary(summary, name)):
+        listings.extend(found)
     return listings
 
 def listings_for_style(name: str, label: str, heel_mm: int = 0) -> list[Listing]:
