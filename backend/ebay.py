@@ -447,13 +447,17 @@ def listings_for_style(name: str, label: str, heel_mm: int = 0) -> list[Listing]
     query_name = f"{query_word} {heel_mm}mm" if heel_mm else query_word
     query = urllib.parse.urlencode({"q": query_name, "limit": "20"})
     data = ebay_json(f"{SEARCH_URL}?{query}")
+    matched = [
+        summary
+        for summary in data.get("itemSummaries") or []
+        if title_matches_style(str(summary.get("title") or ""), label, heel_mm, "")
+    ]
     listings = []
     seen = set()
-    for summary in data.get("itemSummaries") or []:
+    loaded = load_matches(matched, lambda summary: listings_from_summary(summary, label=label))
+    for summary, found in zip(matched, loaded):
         title = str(summary.get("title") or "")
-        if not title_matches_style(title, label, heel_mm, ""):
-            continue
-        for listing in listings_from_summary(summary, label=label):
+        for listing in found:
             if not title_matches_style(listing.title or title, label, heel_mm, ""):
                 continue
             if listing.id in seen:
