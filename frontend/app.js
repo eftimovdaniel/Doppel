@@ -522,6 +522,18 @@ document.addEventListener("DOMContentLoaded", () => {
   if (page == "alerts") initAlerts();
 });
 
+async function markDropped(){
+  const link = document.querySelector('a[href="alerts.html"]');
+  if (!link || !token()) return;
+  try{
+    const data = await request("/alerts", undefined, "GET");
+    const dopped = (data.alerts || []).some(alert => alert.dropped);
+    link.classList.toggle("dropped", dopped);
+  }
+  catch {
+
+  }
+}
 async function initAlerts() {
   if(!token()){
     location.href = "login.html";
