@@ -643,6 +643,8 @@ body.is-busy { cursor: progress; }
 .alert .who { font-size: 22px; letter-spacing: -0.4px; line-height: 1.15; }
 .alert .size { margin-top: 8px; font-family: "Space Mono", monospace; font-size: 12px; letter-spacing: 1px; }
 .alert .fell { color: var(--tape); }
+.alert .end { display: grid; justify-items: end; gap: 12px; }
+.alert .remove { padding: 8px 12px; font-size: 11px; box-shadow: 3px 3px 0 var(--ink); }
 
 #sizes {
   margin-top: 22px;

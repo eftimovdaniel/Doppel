@@ -6,7 +6,7 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from alerts import arm, check_due, load as load_alerts
+from alerts import arm, check_due, load as load_alerts, remove as remove_alert
 from auth import login, public_user, register, reset_password, start_session, user_from_token
 from ebay import env, listings_for_name
 from models import Piece
@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
     def end_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         super().end_headers()
 
     def send_json(self, status: int, payload: dict) -> None:
@@ -87,6 +87,28 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"alerts": mine})
             return
         self.serve_page(path)
+
+    def do_DELETE(self) -> None:
+        path = urlparse(self.path).path
+        if path != "/alerts":
+            self.send_json(404, {"error": "not found"})
+            return
+        user = self.current_user()
+        if not user:
+            return
+        try:
+            body = self.read_json()
+        except (json.JSONDecodeError, ValueError):
+            self.send_json(400, {"error": "bad json"})
+            return
+        alert_id = str(body.get("id", "")).strip()
+        if not alert_id:
+            self.send_json(400, {"error": "id"})
+            return
+        if not remove_alert(user.id, alert_id):
+            self.send_json(404, {"error": "no alert"})
+            return
+        self.send_json(200, {"ok": True})
 
     def serve_page(self, path: str) -> None:
         root = FRONTEND.resolve()

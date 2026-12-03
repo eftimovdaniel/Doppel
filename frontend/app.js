@@ -543,8 +543,20 @@ async function initAlerts() {
       const state = alert.dropped ? "PRICE DROPPED" : "WATCHING";
       const mark = alert.dropped ? "fell" : "";
       const size = alert.size || "-";
-      return `<article class="alert"><div><div class="who">${escapeHtml(alert.model_name)}</div><div class="size">${escapeHtml(size)} · ${escapeHtml((alert.kind || "").toUpperCase())} · <span class="${mark}">${state}</span></div></div><div class="price">${price}</div></article>`;
+      return `<article class="alert"><div><div class="who">${escapeHtml(alert.model_name)}</div><div class="size">${escapeHtml(size)} · ${escapeHtml((alert.kind || "").toUpperCase())} · <span class="${mark}">${state}</span></div></div><div class="end"><div class="price">${price}</div><button class="btn remove" type="button" data-id="${escapeHtml(alert.id)}">Remove</button></div></article>`;
     }).join("");
+    list.querySelectorAll(".remove").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const card = button.closest(".alert");
+        try {
+          await request("/alerts", { id: button.dataset.id }, "DELETE");
+          card.remove();
+          if (!list.children.length) empty.hidden = false;
+        } catch (error) {
+          if (status) status.textContent = error.message;
+        }
+      });
+    });
   }
   catch (error){
     if (status) status.textContent = error.message;

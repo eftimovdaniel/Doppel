@@ -21,6 +21,14 @@ def save(alerts: list[Alert]) -> None:
             [alert_values(alert) for alert in alerts],
         )
 
+def remove(user_id: str, alert_id: str) -> bool:
+    with db() as con:
+        cur = con.execute(
+            "DELETE FROM alerts WHERE id = ? AND user_id = ?",
+            (alert_id, user_id),
+        )
+        return cur.rowcount == 1
+
 def arm(user_id: str, piece: Piece, size: str, fresh: list[Listing], used: list[Listing]) -> Alert | None:
     price = cheapest(fresh, used)
     if not size.strip() or price is None:
